@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src https://rpc.anubispace.org https://rpc2.anubispace.org https://rpc3.anubispace.org https://rpc4.anubispace.org; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LGNS 额度抢注台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23151617'/%3E%3Cpath d='M18 5l-9 13h6l-2 9 9-13h-6z' fill='%23e8a33d'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#111213; --panel:#191a1c; --panel2:#1f2123; --line:#2c2e31;
+    --ink:#ededea; --dim:#8f9296; --faint:#63666a;
+    --amber:#e8a33d; --green:#43b581; --red:#d9534f; --blue:#5b9dd9;
+    --mono:"SFMono-Regular",ui-monospace,Menlo,Consolas,monospace;
+    --sans:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+    -webkit-text-size-adjust:100%}
+  .wrap{max-width:720px;margin:0 auto;padding:18px 16px 40px}
+  header{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:16px}
+  .brand{display:flex;align-items:center;gap:9px;min-width:0}
+  .mark{width:30px;height:30px;border-radius:9px;background:#1c1d1f;display:grid;place-items:center;flex:0 0 auto}
+  .brand h1{font-size:16px;margin:0;letter-spacing:.3px;font-weight:600;white-space:nowrap}
+  .brand p{margin:1px 0 0;font-size:11px;color:var(--faint);letter-spacing:.4px}
+  .net{font-size:11px;padding:5px 9px;border:1px solid var(--line);border-radius:999px;color:var(--dim);
+    white-space:nowrap;background:var(--panel)}
+  .net.on{color:var(--green);border-color:#2c4a3d}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+  .card.tight{padding:13px 14px}
+
+  /* 倒计时 */
+  .clock{text-align:center;padding:22px 16px 18px}
+  .clock .lbl{font-size:12px;color:var(--dim);letter-spacing:.16em}
+  .clock .big{font-family:var(--mono);font-size:clamp(38px,13vw,62px);line-height:1.05;
+    letter-spacing:-1px;margin:10px 0 6px;font-variant-numeric:tabular-nums}
+  .clock .sub{font-size:12.5px;color:var(--dim)}
+  .clock .sub b{color:var(--ink);font-weight:600}
+  .clock.urgent .big{color:var(--amber)}
+  .state{display:inline-flex;align-items:center;gap:7px;margin-top:12px;font-size:12px;
+    padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:0 0 auto}
+  .dot.g{background:var(--green);box-shadow:0 0 0 3px rgba(67,181,129,.14)}
+  .dot.a{background:var(--amber);box-shadow:0 0 0 3px rgba(232,163,61,.16)}
+  .dot.r{background:var(--red)}
+
+  /* 状态格 */
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kv{background:var(--panel2);border-radius:10px;padding:11px 12px;min-width:0}
+  .kv .k{font-size:11px;color:var(--faint);letter-spacing:.06em;white-space:nowrap}
+  .kv .v{font-family:var(--mono);font-size:16px;margin-top:5px;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .kv .v small{font-size:10.5px;color:var(--faint);font-family:var(--sans);margin-left:6px}
+
+  /* 操作 */
+  .row{display:flex;gap:9px;flex-wrap:wrap}
+  button{font-family:var(--sans);font-size:14px;font-weight:600;border-radius:11px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--ink);padding:13px 16px;cursor:pointer;transition:.15s;flex:1 1 auto;
+    min-width:0;-webkit-tap-highlight-color:transparent}
+  button:hover{border-color:#3a3d41}
+  button:active{transform:translateY(1px)}
+  button.primary{background:var(--amber);color:#1a1206;border-color:var(--amber)}
+  button.primary:hover{background:#f0ae4c}
+  button.ghost{background:transparent}
+  button:disabled{opacity:.42;cursor:not-allowed;transform:none}
+  .field{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .field label{font-size:12px;color:var(--dim);white-space:nowrap}
+  .field input[type=number]{width:120px;background:#0e0f10;border:1px solid var(--line);border-radius:9px;
+    color:var(--ink);padding:9px 10px;font-family:var(--mono);font-size:13px}
+  .field .hint{font-size:11.5px;color:var(--faint)}
+  .switch{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);cursor:pointer;
+    user-select:none;margin-left:auto}
+  .switch input{appearance:none;width:36px;height:20px;border-radius:999px;background:#2a2c2f;
+    position:relative;outline:none;cursor:pointer;border:none;flex:0 0 auto}
+  .switch input:checked{background:#4b3a1c}
+  .switch input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+    background:#8f9296;transition:.16s}
+  .switch input:checked::after{left:18px;background:var(--amber)}
+
+  /* 提示条 */
+  .tip{font-size:12.5px;line-height:1.55;color:var(--dim);background:#151617;border:1px dashed #33363a;
+    border-radius:10px;padding:10px 12px;margin-top:10px}
+  .tip b{color:var(--ink)}
+  .tip.warn{border-color:#5a3a1f;color:#e3c79b}
+
+  /* 日志 */
+  .logbox{height:190px;overflow:auto;background:#0d0e0f;border:1px solid #24262a;border-radius:10px;
+    padding:9px 10px;font-family:var(--mono);font-size:11.5px;line-height:1.65;color:#b9bcbf}
+  .logbox div{white-space:pre-wrap;word-break:break-all}
+  .logbox .t{color:#5f6367}
+  .logbox .ok{color:var(--green)}
+  .logbox .bad{color:var(--red)}
+  .logbox .hi{color:var(--amber)}
+
+  h2{font-size:13px;color:var(--dim);font-weight:600;letter-spacing:.08em;margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
+  table th,table td{padding:7px 6px;border-bottom:1px solid #23252a;text-align:right;
+    font-family:var(--mono);font-variant-numeric:tabular-nums}
+  table th{color:var(--faint);font-weight:500;font-size:11px;font-family:var(--sans)}
+  table td:first-child,table th:first-child{text-align:left;font-family:var(--sans);color:var(--dim)}
+  table col:nth-child(1){width:24%}table col:nth-child(2){width:22%}
+  table col:nth-child(3){width:20%}table col:nth-child(4){width:17%}table col:nth-child(5){width:17%}
+
+  .foot{font-size:11.5px;color:var(--faint);line-height:1.7;margin-top:6px}
+  .foot b{color:#8f9296;font-weight:600}
+
+  /* 确认遮罩 */
+  #flash{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,10,11,.86);
+    z-index:50;backdrop-filter:blur(3px)}
+  #flash .box{text-align:center;padding:0 24px}
+  #flash .txt{font-size:clamp(30px,10vw,52px);font-weight:700;letter-spacing:.06em;color:var(--amber)}
+  #flash .sub2{font-size:14px;color:#c9ccd0;margin-top:12px;line-height:1.6}
+  #flash.on{display:grid}
+  .pulse{animation:pl 900ms ease-in-out infinite}
+  @keyframes pl{0%,100%{opacity:1}50%{opacity:.45}}
+
+  @media (max-width:420px){
+    .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .kv .v{font-size:14.5px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="mark">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M13 2 4 14h6l-2 8 10-13h-6z" fill="#e8a33d"/>
+        </svg>
+      </div>
+      <div>
+        <h1>LGNS 额度抢注台</h1>
+        <p>Anubis Chain · LgnsBurnGate</p>
+      </div>
+    </div>
+    <div class="net" id="netBadge">未连接钱包</div>
+  </header>
+
+  <!-- 倒计时 -->
+  <section class="card clock" id="clockCard">
+    <div class="lbl">距离开闸</div>
+    <div class="big" id="cd">--:--:--</div>
+    <div class="sub">开闸时点 <b>11:59:00</b>（北京时间）· 名额每日浮动 · <span id="winDate">--</span></div>
+    <div class="sub" id="nodeLine" style="margin-top:6px;font-family:var(--mono);font-size:11.5px;opacity:.85">节点 <span id="nodeInfo">检测中…</span></div>
+    <div class="state" id="statePill"><span class="dot" id="stateDot"></span><span id="stateText">先连接钱包</span></div>
+  </section>
+
+  <!-- 钱包与状态 -->
+  <section class="card tight">
+    <div class="row" style="margin-bottom:12px">
+      <button class="primary" id="btnConnect" style="flex:0 0 auto;min-width:132px">连接钱包</button>
+      <button class="ghost" id="btnRefresh" style="flex:0 0 auto;min-width:96px">刷新状态</button>
+      <button class="ghost" id="btnApprove" style="display:none;flex:0 0 auto;min-width:132px">授权 500</button>
+    </div>
+    <div class="grid">
+      <div class="kv"><div class="k">LGNS 余额</div><div class="v" id="vLgns">—<small>需 500</small></div></div>
+      <div class="kv"><div class="k">已授权给 Gate</div><div class="v" id="vAllow">—</div></div>
+      <div class="kv"><div class="k">DAI（付 gas）</div><div class="v" id="vDai">—</div></div>
+      <div class="kv"><div class="k">今日名额</div><div class="v" id="vGate" style="font-size:14px">—</div></div>
+    </div>
+  </section>
+
+  <!-- 内置浏览器提示 -->
+  <section class="card" id="hintCard" style="display:none">
+    <h2>必须先在本钱包内置浏览器里打开</h2>
+    <div class="tip warn">
+      外带的 Chrome / Safari 没有钱包对象，页面发不出交易。请打开 Bitget Wallet →
+      底部「发现 / DApp」→ 粘贴本页链接打开，再点「连接钱包」。
+      <br>若钱包里没有这条链，手动添加：网络名 <b>Anubis</b>、RPC <b>https://rpc.anubispace.org</b>、
+      ChainID <b>6714</b>、符号 <b>DAI</b>。
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" id="btnCopy" style="flex:0 0 auto;min-width:140px">复制本页链接</button>
+    </div>
+    <div class="tip" id="copyOut" style="display:none;margin-top:8px"></div>
+  </section>
+
+  <!-- 操作 -->
+  <section class="card">
+    <h2>准备与发射</h2>
+    <div class="field">
+      <label for="gas">Gas 价格</label>
+      <input type="number" id="gas" value="550000" min="12" max="2000000" step="1000">
+      <span class="hint" id="gasHint">gwei · 单笔约 118 DAI</span>
+      <div class="hint" style="color:#f0b429;margin-top:4px">别把价格压在最低成交档：同价只能比谁先到，晚 1 秒就输。</div>
+    </div>
+    <div class="field" style="margin-bottom:14px">
+      <label class="switch"><input type="checkbox" id="dry"><span>演练模式（不弹钱包）</span></label>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <button class="ghost" id="btnTest" style="flex:0 0 auto;min-width:132px;padding:9px 12px;font-size:12.5px">测试提示音</button>
+      <button class="ghost" id="btnPeek" style="flex:0 0 auto;min-width:132px;padding:9px 12px;font-size:12.5px">预览确认窗</button>
+    </div>
+    <div class="row">
+      <button class="primary" id="btnArm">武装待发</button>
+      <button id="btnRetry" disabled>补枪</button>
+      <button id="btnStop" disabled>停止</button>
+    </div>
+    <div class="tip" id="tip">
+      <b>怎么用：</b>点「武装待发」后，页面会在开闸前把交易<b>提前准备好</b>——能离线签名就直接签好等你，
+      不支持就提前弹出钱包确认窗并用声音节拍卡秒；到链上 11:58:59.88 起，用<b>锁定的 nonce 向四个节点轮播重发</b>，
+      一直推到 11:59:04，同一笔重复提交链上只认一笔、<b>不额外扣费</b>。
+    </div>
+  </section>
+
+  <!-- 日志 -->
+  <section class="card">
+    <h2>运行记录</h2>
+    <div class="logbox" id="log"></div>
+  </section>
+
+  <!-- 历史 -->
+  <section class="card">
+    <h2>过去 7 天开闸记录（链上回放）</h2>
+    <table>
+      <colgroup><col><col><col><col><col></colgroup>
+      <thead><tr><th>日期</th><th>开闸</th><th>尝试</th><th>中签</th><th>命中率</th></tr></thead>
+      <tbody>
+        <tr><td>11-08</td><td>11:59:00</td><td>947</td><td>400</td><td>42.2%</td></tr>
+        <tr><td>11-09</td><td>11:59:00</td><td>2,451</td><td>400</td><td>16.3%</td></tr>
+        <tr><td>11-10</td><td>11:59:00</td><td>2,187</td><td>400</td><td>18.3%</td></tr>
+        <tr><td>11-11</td><td>11:59:00</td><td>2,150</td><td>400</td><td>18.6%</td></tr>
+        <tr><td>11-12</td><td>11:59:00</td><td>1,722</td><td>400</td><td>23.2%</td></tr>
+        <tr><td>11-13</td><td>11:59:00</td><td>1,267</td><td>400</td><td>31.6%</td></tr>
+        <tr><td>11-14</td><td>11:59:00</td><td>988</td><td>400</td><td>40.5%</td></tr>
+      </tbody>
+    </table>
+    <div class="foot" style="margin-top:10px">
+      名额在开闸后 <b>2 个区块内</b>清空：11:59:00 那一块成功率约 <b>99%</b>，11:59:01 只剩约 <b>15%</b>，11:58:59 提交的全部失败。
+      所以关键不是加价，而是<b>落进 11:59:00 这个区块</b>。
+      <br><b>11-15 实测</b>：11:59:00 块 357 笔里 <b>340 笔成功</b>，中位价 <b>55,000 gwei</b>（最高 180,000）；
+      11:58:59 块打 Gate 的 24 笔<b>全部 revert「not open today」</b>；11:59:01 块 210 笔只剩 79 成功。
+      <br>11-15 用 50,000 gwei 成功落入 11:59:00 块（当时排在前 1/3）。默认价按今日中位设为 60,000，单笔约 <b>17 DAI</b>；
+      实际 gasUsed 中位 <b>27.2–28.3 万</b>，gasLimit 500,000 足够（不按上限计费）。
+    </div>
+  </section>
+
+  <div class="foot">
+    <b>规则（链上读取）：</b>每笔固定销毁 500 LGNS → 1000 算力；名额上限 400 笔/天，实际每日开放量随排放预算浮动（近期 47–204 笔）；每个地址每个周期仅 1 次。
+    <br><b>安全：</b>页面不接触私钥、不上传任何数据，只向公开 RPC 发请求；签名始终由你自己的钱包完成。
+    <br><b>风险：</b>抢到与否取决于区块落点，脚本无法保证成功；gas 花了但交易失败会照样扣费。
+  </div>
+</div>
+
+<div id="flash"><div class="box">
+  <div class="txt" id="flashTxt">现在确认</div>
+  <div class="sub2" id="flashSub">在钱包弹窗里点「确认」</div>
+</div></div>
+
+<script>
+/* ========== 常量 ========== */
+/* 4 个官方 RPC 组成节点池：自动选最快，超时/失败自动换下一个 */
+const RPC_POOL = [
+  "https://rpc.anubispace.org",
+  "https://rpc2.anubispace.org",
+  "https://rpc3.anubispace.org",
+  "https://rpc4.anubispace.org"
+].map(u => ({ url: u, host: u.replace("https://", ""), ms: 0, fails: 0, cool: 0 }));
+let rpcCur = 0;
+const RPC_TIMEOUT = 8000;
+const CHAIN_ID = 6714, CHAIN_HEX = "0x1a3a";
+const GATE = "0x9e68f61e2615cc1d2c4a2d0026bfc1ebfdf68c1b";
+const LGNS = "0x4d1d808a081fdac440703b3765fc61f8028c06b8";
+const DAI  = "0x83fd06f0846d9d90b3016bf670efe2e0b11cde14";
+const AMOUNT = 500n * 10n ** 9n;          // 500 LGNS（9 位）
+const GAS_LIMIT = 500000n;
+const W_H = 11, W_M = 59;                  // 北京时间 11:59:00
+const SEL_BURN = "0xffa6b88a";
+const CALLDATA = SEL_BURN + AMOUNT.toString(16).padStart(64, "0");
+const TZ_OFFSET = 8 * 3600 * 1000;          // UTC+8
+
+/* ========== 小工具 ========== */
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function rpcPick() {
+  const now = Date.now();
+  const alive = RPC_POOL.filter(n => n.cool < now);
+  const list = (alive.length ? alive : RPC_POOL).slice();
+  list.sort((a, b) => (a.fails - b.fails) || ((a.ms || 9999) - (b.ms || 9999)));
+  return list[0];
+}
+
+function paintNode() {
+  const el = $("nodeInfo");
+  if (!el) return;
+  const n = RPC_POOL[rpcCur] || RPC_POOL[0];
+  const cooling = RPC_POOL.filter(x => x.cool > Date.now()).length;
+  const label = "节点 " + n.host.replace(".anubispace.org", "");
+  el.textContent = label + " · " + (n.ms ? n.ms + "ms" : "—") +
+    (cooling ? " · " + cooling + " 个备用冷却中" : " · 4 个节点就绪");
+  el.style.color = cooling >= 3 ? "#ff6b6b" : (cooling ? "#f0b429" : "");
+}
+
+async function rpcOnce(node, method, params, timeoutMs) {
+  const ctl = new AbortController();
+  const tid = setTimeout(() => ctl.abort(), timeoutMs || RPC_TIMEOUT);
+  const t0 = performance.now();
+  try {
+    const res = await fetch(node.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      signal: ctl.signal
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const j = await res.json();
+    if (j.error) {
+      const e = new Error(j.error.message || JSON.stringify(j.error));
+      const m = String(e.message);
+      e.business = /revert|invalid opcode|out of gas|insufficient|daily maximum|already burned|Unrecognized/i.test(m);
+      e.busy = /rate|limit|too many|busy|capacity|try again/i.test(m);
+      throw e;
+    }
+    node.ms = Math.round(performance.now() - t0);
+    node.fails = 0;
+    return j.result;
+  } catch (e) {
+    if (e.name === "AbortError") throw new Error("RPC 超时（" + node.host + "）");
+    throw e;
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
+async function rpc(method, params, timeoutMs) {
+  let last = null;
+  for (let i = 0; i < RPC_POOL.length; i++) {
+    const node = rpcPick();
+    try {
+      const r = await rpcOnce(node, method, params, timeoutMs);
+      rpcCur = RPC_POOL.indexOf(node);
+      paintNode();
+      return r;
+    } catch (e) {
+      last = e;
+      if (e.business) { rpcCur = RPC_POOL.indexOf(node); paintNode(); throw e; }
+      node.fails++; node.cool = Date.now() + 20000;
+      paintNode();
+    }
+  }
+  throw last || new Error("RPC 节点全部不可用");
+}
+
+/* 启动时并行测速，挑最快的那个 */
+async function probeNodes() {
+  await Promise.all(RPC_POOL.map(async n => {
+    const t0 = performance.now();
+    try {
+      const cid = await rpcOnce(n, "eth_chainId", [], 5000);
+      n.ms = Math.round(performance.now() - t0);
+      if (String(cid).toLowerCase() !== CHAIN_HEX) { n.fails = 9; n.cool = Date.now() + 60000; }
+      else n.fails = 0;
+    } catch (e) { n.ms = 0; n.fails = 9; n.cool = Date.now() + 20000; }
+  }));
+  rpcCur = RPC_POOL.indexOf(rpcPick());
+  paintNode();
+}
+
+const call = (to, data, from) => rpc("eth_call", [from ? { to, data, from } : { to, data }, "latest"]);
+const padAddr = a => a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+
+function shortErr(e) {
+  const s = (e && (e.message || e)) + "";
+  return s.replace(/0x[0-9a-f]{40,}/gi, "…").slice(0, 96);
+}
+/* gas 输入统一入口：非法值不允许把流程打断 */
+function readGwei() {
+  const raw = String($("gas").value || "").trim();
+  let g = Number(raw);
+  if (!raw || !isFinite(g) || g <= 0) g = 550000;
+  g = Math.min(2000000, Math.max(1, Math.round(g)));
+  $("gas").value = g;
+  return g;
+}
+function gweiToHex(g) { return "0x" + BigInt(Math.round(g) * 1000000000).toString(16); }
+function hashStr(h) {
+  return (h && typeof h === "string" && h.length >= 10) ? h.slice(0, 12) + "…" : "（钱包没返回哈希）";
+}
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                  .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function fmt(x, d) {
+  const n = Number(x) / Math.pow(10, d);
+  if (!isFinite(n)) return "—";
+  return n.toLocaleString("zh-CN", { maximumFractionDigits: 3 });
+}
+function log(msg, cls) {
+  const box = $("log");
+  const d = document.createElement("div");
+  const t = new Date();
+  const hh = String(t.getHours()).padStart(2, "0"), mm = String(t.getMinutes()).padStart(2, "0"),
+        ss = String(t.getSeconds()).padStart(2, "0"), ms = String(t.getMilliseconds()).padStart(3, "0");
+  d.innerHTML = '<span class="t">' + hh + ":" + mm + ":" + ss + "." + ms + "</span>  " +
+                '<span class="' + esc(cls || "") + '">' + esc(msg) + "</span>";
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ========== 时间窗口 ========== */
+function nextWindow(now) {
+  const u8 = new Date(now + TZ_OFFSET);
+  const y = u8.getUTCFullYear(), m = u8.getUTCMonth(), d = u8.getUTCDate();
+  let t = Date.UTC(y, m, d, W_H - 8, W_M, 0, 0);   // 北京时间 11:59:00
+  if (t <= now) t += 86400000;
+  return t;
+}
+function clockStr(ms) {
+  if (ms < 0) ms = 0;
+  const h = Math.floor(ms / 3600000), mi = Math.floor(ms % 3600000 / 60000),
+        s = Math.floor(ms % 60000 / 1000), ds = ms % 1000;
+  const p = n => String(n).padStart(2, "0");
+  return h > 0 ? (h + ":" + p(mi) + ":" + p(s))
+               : (p(mi) + ":" + p(s) + "." + String(ds).padStart(3, "0"));
+}
+
+/* ========== 状态 ========== */
+const S = {
+  provider: null, account: null, chainOk: false,
+  window: nextWindow(Date.now()), armed: false, mode: null,   // null | raw | popup | dry
+  raw: null, txHash: null, tries: 0, fired: false, done: false,
+  head: 0, headTs: 0, headSeenAt: 0, offset: 800, cueStage: -1, gen: 0, rpcOk: null,
+  warmed: false, targetBlk: 0, drift: 0, pre: null
+};
+
+/* 链上时间：以最后观测到的块时间为锚，用本地单调时钟平滑外推，
+   避免"每秒跳两格"（原来只在轮询到新块时才刷新，低频时一次跳 1.8 秒） */
+function chainClockMs() {
+  if (!S.headTs || !S.headSeenAt) return 0;
+  const raw = S.headTs * 1000 + (performance.now() - S.headSeenAt);
+  // 重同步时按 120ms/帧 追平，出现 1—2 秒误差也滑过去，不瞬跳
+  if (!S.lastChain) { S.lastChain = raw; return raw; }
+  let d = raw - S.lastChain;
+  if (d > 120) d = 120;
+  if (d < -120) d = -120;
+  S.lastChain += d;
+  return S.lastChain;
+}
+
+/* 状态行：块高 + 平滑链上时间 + 目标块（本次开闸应落的那一块） */
+function renderHead() {
+  if (!S.head || !S.account) return;
+  const osec = Math.round(S.window / 1000);          // 开闸时刻（秒，与 headTs 同单位）
+  const tgt = S.head + Math.max(0, Math.round(osec - S.headTs));   // 应落的那一块
+  S.targetBlk = tgt;
+  const st = S.done ? "本次成功" : S.armed
+    ? (S.mode === "raw" ? "已预签名，等落点" :
+       S.mode === "popup" ? "确认窗已开，听声按确认" :
+       S.mode === "dry" ? "演练中" : "武装中")
+    : "待命";
+  const ct = new Date(chainClockMs());
+  const hh = String(ct.getHours()).padStart(2, "0"),
+        mm = String(ct.getMinutes()).padStart(2, "0"),
+        ss = String(ct.getSeconds()).padStart(2, "0");
+  const tail = S.armed && !S.done ? " · 目标块 " + tgt : "";
+  $("stateText").textContent = st + " · 区块 " + S.head + " · 链上 " + hh + ":" + mm + ":" + ss + tail;
+  $("stateDot").className = "dot " + (S.armed ? "a" : "");
+}
+
+/* 开闸前把四个节点的连接全部热身，避免临门那一下卡在 TLS 握手上。
+   实测握手要 200–1900ms，复用连接只要 70–100ms，所以开闸前 90 秒就开始打，
+   之后每 4 秒补一次心跳，防止空闲把连接关掉又要重新握手。 */
+async function warmNodes() {
+  if (S.warmed) return;
+  S.warmed = true;
+  const t0 = performance.now();
+  await Promise.all(RPC_POOL.map(n =>
+    rpcOnce(n, "eth_blockNumber", [], 6000).catch(() => null)));
+  const best = Math.round(performance.now() - t0);
+  log("四节点已热身（握手完成，最快回流 " + best + "ms；之后每 4 秒心跳保活）", "hi");
+}
+
+/* 保活：只用极轻的 eth_blockNumber，不占带宽，也不影响落点判断 */
+function keepWarm() {
+  if (!S.armed) return;
+  const now = Date.now();
+  if (now - (S.lastWarm || 0) < 4000) return;
+  S.lastWarm = now;
+  RPC_POOL.forEach(n => rpcOnce(n, "eth_blockNumber", [], 5000).catch(() => null));
+}
+
+/* ========== 声音 ========== */
+let AC = null, BEAT = null;
+function beep(freq, dur, gain) {
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = "sine"; o.frequency.value = freq || 880;
+    g.gain.value = gain == null ? 0.07 : gain;
+    o.connect(g); g.connect(AC.destination);
+    const t = AC.currentTime;
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.12));
+    o.start(t); o.stop(t + (dur || 0.12) + 0.02);
+  } catch (e) {}
+}
+function vibrate(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
+
+/* 持续节拍：钱包确认窗盖住页面时，用声音把节奏传出去，也防止页面被系统挂起 */
+function startBeat() {
+  if (BEAT) return;
+  const tick = () => beep(1180, 0.05, 0.03);
+  tick();
+  BEAT = setInterval(tick, 1000);
+}
+function stopBeat() { if (BEAT) { clearInterval(BEAT); BEAT = null; } }
+
+/* ========== 保持屏幕常亮 ========== */
+let WL = null;
+async function keepAwake() {
+  try { if ("wakeLock" in navigator && !WL) WL = await navigator.wakeLock.request("screen"); } catch (e) {}
+}
+function releaseAwake() {
+  try { if (WL) { WL.release(); WL = null; } } catch (e) {}
+}
+
+/* ========== 钱包 ========== */
+function getProvider() {
+  if (window.ethereum) return window.ethereum;
+  if (window.bitkeep && window.bitkeep.ethereum) return window.bitkeep.ethereum;
+  return null;
+}
+function walletName(p) {
+  if (!p) return "";
+  if (p.isBitgetWallet || p.isBitKeep || (window.bitkeep && window.bitkeep.ethereum === p)) return "Bitget Wallet";
+  if (p.isMetaMask) return "MetaMask";
+  if (p.isTokenPocket) return "TokenPocket";
+  if (p.isOkxWallet || p.isOKExWallet) return "OKX Wallet";
+  return "钱包";
+}
+
+async function connect() {
+  const p = getProvider();
+  if (!p) {
+    log("没有检测到钱包对象 —— 本页必须在 Bitget Wallet 的内置浏览器里打开（钱包 → 发现/DApp → 粘贴本页链接）", "bad");
+    $("hintCard").style.display = "block";
+    return;
+  }
+  S.wallet = walletName(p);
+  try {
+    const accs = await p.request({ method: "eth_requestAccounts" });
+    S.provider = p;
+    S.account = accs[0];
+    log("已连接 " + S.wallet + " · " + S.account.slice(0, 6) + "…" + S.account.slice(-4));
+    $("hintCard").style.display = "none";
+    try {
+      await p.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
+    } catch (e) {
+      if ((e.code === 4902) || (String(e.code) === "4902") ||
+          /Unrecognized|not added|unknown chain/i.test(e.message || "")) {
+        await p.request({ method: "wallet_addEthereumChain", params: [{
+          chainId: CHAIN_HEX,
+          chainName: "Anubis Chain",
+          nativeCurrency: { name: "DAI", symbol: "DAI", decimals: 18 },
+          rpcUrls: [RPC_POOL[rpcCur] ? RPC_POOL[rpcCur].url : RPC_POOL[0].url],
+          blockExplorerUrls: ["https://browser.anubispace.org"]
+        }]});
+        log("已把 Anubis Chain 加入钱包");
+      } else { log("切换网络失败：" + shortErr(e), "bad"); }
+    }
+    try {
+      p.on && p.on("accountsChanged", a => { S.account = a[0] || null; reset(); refresh(); });
+    } catch (e) {}
+    refresh();
+  } catch (e) { log("连接失败：" + shortErr(e), "bad"); }
+}
+
+/* ========== 读状态 ========== */
+/* ========== 启动预检：防 RPC 被劫持/连错链 ========== */
+async function preflight() {
+  try {
+    const cid = await rpc("eth_chainId", []);
+    if (String(cid).toLowerCase() !== CHAIN_HEX) {
+      S.rpcOk = false;
+      log("RPC 预检失败：返回链 ID " + cid + "，不是 6714。可能被代理或劫持，先别武装", "bad");
+      return;
+    }
+    const code = await rpc("eth_getCode", [GATE, "latest"]);
+    if (!code || code === "0x") {
+      S.rpcOk = false;
+      log("RPC 预检失败：Gate 合约在这个 RPC 上没有代码，可能连错链，先别武装", "bad");
+      return;
+    }
+    S.rpcOk = true;
+  } catch (e) {
+    log("RPC 预检没跑通：" + shortErr(e) + "（不影响使用，武装时会再次校验）", "bad");
+  }
+}
+
+async function refresh(quiet) {
+  if (!S.account) {
+    $("stateText").textContent = "先连接钱包";
+    return;
+  }
+  try {
+    const cid = await S.provider.request({ method: "eth_chainId" }).catch(() => null);
+    S.chainOk = (cid || "").toLowerCase() === CHAIN_HEX;
+    $("netBadge").textContent = (S.chainOk ? "Anubis" : "网络不对") + " · " +
+      S.account.slice(0, 6) + "…" + S.account.slice(-4);
+    $("netBadge").className = "net" + (S.chainOk ? " on" : "");
+
+    const lgns  = BigInt(await call(LGNS, "0x70a08231" + padAddr(S.account)));
+    const allow = BigInt(await call(LGNS, "0xdd62ed3e" + padAddr(S.account) + padAddr(GATE)));
+    const dai   = BigInt(await call(DAI,  "0x70a08231" + padAddr(S.account)));
+
+    $("vLgns").innerHTML = fmt(lgns, 9) + "<small>需 500</small>";
+    $("vAllow").innerHTML = allow >= AMOUNT ? "已授权" : fmt(allow, 9) + "<small>不足</small>";
+    $("btnApprove").style.display = allow >= AMOUNT ? "none" : "inline-block";
+    $("vDai").innerHTML = fmt(dai, 18);
+    if (lgns < AMOUNT && !S.warned) {
+      S.warned = true;
+      log("LGNS 余额不足 500，先用 DAI 买入，否则开闸时交易会因余额不足直接失败", "bad");
+    }
+
+    let gate = "—";
+    try {
+      await call(GATE, CALLDATA, S.account);
+      gate = "开放中";
+    } catch (e) {
+      const m = String(e.message || e);
+      if (/daily maximum/i.test(m)) gate = "今日已满";
+      else if (/already burned/i.test(m)) gate = "本周期已烧";
+      else if (/Unrecognized|revert.*0x0*$/i.test(m)) gate = "未开放/条件不足";
+      else gate = "未开放";
+    }
+    $("vGate").textContent = gate;
+
+    const head = await rpc("eth_getBlockByNumber", ["latest", false]);
+    S.head = parseInt(head.number, 16);
+    S.headTs = parseInt(head.timestamp, 16);
+  } catch (e) {
+    if (!quiet) log("刷新出错：" + shortErr(e), "bad");
+  }
+}
+
+/* ========== 开闸前自检（花钱前最后一道闸） ========== */
+/* 余额、授权、本周期是否已烧过、名额是否已满，任何一条不过就不许发 */
+async function precheck() {
+  S.pre = { ok: true, reason: "" };
+  try {
+    const bal = BigInt(await call(LGNS, "0x70a08231" + padAddr(S.account)));
+    const alw = BigInt(await call(LGNS, "0xdd62ed3e" + padAddr(S.account) + padAddr(GATE)));
+    if (bal < AMOUNT) {
+      S.pre = { ok: false, reason: "LGNS 余额不足 500（当前 " + fmt(bal, 9) + "），发出去只会回滚" };
+    } else if (alw < AMOUNT) {
+      S.pre = { ok: false, reason: "对 Gate 的授权不足 500 LGNS，先去点授权" };
+    }
+    if (!S.pre.ok) { log("自检未通过：" + S.pre.reason + " —— 已拦下，不花 gas", "bad"); return S.pre; }
+
+    let simErr = "";
+    try { await call(GATE, CALLDATA, S.account); }
+    catch (e) { simErr = shortErr(e); }
+    if (/already burned|above maximum|exceed/i.test(simErr)) {
+      S.pre = { ok: false, reason: "模拟回滚：" + simErr };
+      log("自检未通过：" + simErr + " —— 已拦下，不花 gas", "bad");
+    } else if (/daily maximum/i.test(simErr)) {
+      S.pre = { ok: false, reason: "今日名额已满" };
+      log("自检未通过：今日名额已满 —— 已拦下，不花 gas", "bad");
+    } else {
+      log("自检通过：余额够 500、授权够、模拟" +
+          (simErr ? "返回「" + simErr + "」（开闸前属正常）" : "可直接执行"), "ok");
+    }
+    return S.pre;
+  } catch (e) {
+    log("自检跑不动（RPC 异常：" + shortErr(e) + "），不拦你，但自己核一下余额", "bad");
+    S.pre = { ok: true, reason: "skipped" };
+    return S.pre;
+  }
+}
+
+/* ========== 武装 ========== */
+function reset() {
+  S.armed = false; S.mode = null; S.raw = null; S.txHash = null; S.racing = false;
+  S.tries = 0; S.fired = false; S.done = false; S.cueStage = -1;
+  $("btnStop").disabled = true;
+  $("btnArm").disabled = false;
+  $("btnRetry").disabled = true;
+  $("flash").classList.remove("on");
+  $("stateDot").className = "dot";
+  $("tip").className = "tip";
+  $("tip").innerHTML = "<b>怎么用：</b>点「武装待发」后，页面会在开闸前把交易<b>提前准备好</b>——能离线签名就直接签好等你，" +
+    "不支持就提前弹出钱包确认窗并用声音节拍卡秒；到链上 11:58:59 那一秒自动广播，或提示你点钱包里的确认按钮。";
+  stopBeat();
+  releaseAwake();
+}
+
+async function arm() {
+  if (S.armed) { log("已经在武装中，别重复点（会同时开两条等待）", "bad"); return; }
+  if (!S.account) { log("先连接钱包", "bad"); return; }
+  if (!S.provider) { log("没有钱包对象，请在本钱包内置浏览器里打开", "bad"); return; }
+  await preflight();                                // 每次武装前都校验，防中途被换 RPC
+  if (S.rpcOk === false) { log("RPC 预检没通过（链 ID 或合约不对），先检查网络/代理，别在这种情况下签名", "bad"); return; }
+  if (!S.chainOk) { log("钱包网络不是 Anubis Chain（6714）。手动添加：网络名 Anubis、RPC https://rpc.anubispace.org、ChainID 6714、符号 DAI", "bad"); return; }
+  const pre = await precheck();               // 余额/授权/名额，不过就根本不武装
+  if (!pre.ok) { $("btnArm").disabled = false; return; }
+  const gwei = readGwei();
+  const gasPrice = gweiToHex(gwei);
+  const dry = $("dry").checked;
+  const gen = ++S.gen;                       // 每次武装一个代号，旧的等待流程自动作废
+
+  reset();
+  S.armed = true;
+  S.dry = dry;
+  keepAwake();
+  $("btnArm").disabled = true;
+  $("btnStop").disabled = false;
+  $("tip").className = "tip warn";
+  $("tip").innerHTML = "<b>已武装。</b>保持页面在前台、别锁屏；开闸前会提示你做一次签名/打开确认窗口。";
+  beep(660, 0.08, 0.05);
+
+  S.window = nextWindow(Date.now());
+  log("目标窗口 " + new Date(S.window).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" }) + "（北京时间）");
+
+  // 等到开闸前 60 秒
+  const prepAt = S.window - 60000;
+  while (S.armed && gen === S.gen && Date.now() < prepAt) await sleep(300);
+  if (!S.armed || gen !== S.gen) return;
+
+  // 同步链上偏移
+  try {
+    const head = await rpc("eth_getBlockByNumber", ["latest", false]);
+    S.headTs = parseInt(head.timestamp, 16);
+    S.head = parseInt(head.number, 16);
+    S.offset = Date.now() - S.headTs * 1000;
+  } catch (e) {}
+
+  if (dry) {
+    S.mode = "dry";
+    log("演练模式：不会打开钱包，只在落点打印日志");
+    return;
+  }
+
+  // 尝试离线预签名
+  let nonce = "0x0";
+  try { nonce = await rpc("eth_getTransactionCount", [S.account, "pending"]); }
+  catch (e) { log("取 nonce 失败，交给钱包决定：" + shortErr(e), "bad"); }
+  S.nonceHex = nonce;
+  log("nonce 已锁定 " + nonce + "（后续所有重发都用这个，链上只认一笔）");
+  const tx = {
+    from: S.account, to: GATE, data: CALLDATA, value: "0x0",
+    gas: "0x" + GAS_LIMIT.toString(16), gasPrice, nonce, chainId: CHAIN_HEX
+  };
+  if (S.window - Date.now() < 20000) log("准备时间不足 20 秒，这一枪可能来不及", "bad");
+
+  try {
+    const signed = await S.provider.request({ method: "eth_signTransaction", params: [tx] });
+    S.raw = typeof signed === "string" ? signed : (signed.raw || signed.rawTransaction);
+    if (!S.raw) throw new Error("empty");
+    S.mode = "raw";
+    log("钱包支持离线预签名 → 开闸瞬间由页面直接广播（无需再点确认）", "ok");
+    $("tip").innerHTML = "<b>预签名完成。</b>开闸那一刻页面会自动广播，你什么都不用做。";
+  } catch (e) {
+    S.mode = "popup";
+    log("这个钱包不支持离线预签名 → 改为「确认窗 + 声音节拍」：弹窗会盖住页面，靠声音卡秒", "hi");
+    $("tip").className = "tip warn";
+    $("tip").innerHTML = "<b>接下来靠听。</b>开闸前 22 秒开始每秒「滴」一声（保持页面不被系统挂起），" +
+      "确认窗会自己弹出来；<b>最后那声长鸣（带震动）就是点「确认」的时刻</b>——" +
+      "各版本按钮文字不同，可能是「确认 / 同意 / 发送」，也有版本是底部滑动条。" +
+      "若听不到声音，从弹窗弹出起默数 20 秒再按。";
+
+    // T-22 秒开始节拍，T-20 秒弹出确认窗（太早弹容易被系统回收）
+    const beatAt = S.window - 22000;
+    while (S.armed && gen === S.gen && Date.now() < beatAt) await sleep(200);
+    if (!S.armed || gen !== S.gen) return;
+    startBeat();
+    log("节拍已开始，每秒一声；确认窗即将弹出", "hi");
+
+    const openAt = S.window - 20000;
+    while (S.armed && gen === S.gen && Date.now() < openAt) await sleep(200);
+    if (!S.armed || gen !== S.gen) { stopBeat(); return; }
+
+    // 锁定 nonce：不再重读，避免两次读取之间被自己的其它交易占掉
+    const n2 = (S.nonceHex && S.nonceHex !== "0x0") ? S.nonceHex : tx.nonce;
+    const tx2 = { from: tx.from, to: tx.to, data: tx.data, value: tx.value,
+                  gas: tx.gas, gasPrice: tx.gasPrice, nonce: n2, chainId: tx.chainId };
+
+    log("确认窗已打开：听节拍，长鸣那一下点「确认」", "hi");
+    S.provider.request({ method: "eth_sendTransaction", params: [tx2] })
+      .then(h => {
+        stopBeat();
+        if (gen !== S.gen) { log("这是停止前留下的确认窗，已忽略", "bad"); return; }
+        onSent(h);
+      })
+      .catch(err => {
+        stopBeat();
+        if (gen !== S.gen || !S.armed) return;
+        log("确认窗被取消：" + shortErr(err), "bad");
+      });
+  }
+}
+
+function stop() {
+  S.armed = false;
+  S.gen++;
+  stopBeat();
+  $("btnStop").disabled = true;
+  $("btnArm").disabled = false;
+  $("flash").classList.remove("on");
+  releaseAwake();
+  log("已停止。如果钱包确认窗还开着，直接在钱包里点「取消」，别按确认", "bad");
+}
+
+/* ========== 发送与回执 ========== */
+function onSent(hash) {
+  if (!hash || typeof hash !== "string") {
+    log("钱包没有返回交易哈希（多半是签名异常），点「补枪」重试", "bad");
+    $("btnRetry").disabled = false;
+    S.armed = false;
+    return;
+  }
+  S.txHash = hash;
+  log("交易已广播 " + hashStr(hash), "hi");
+  pollReceipt(hash);
+}
+
+async function pollReceipt(hash, fromPeek) {
+  for (let i = 0; i < 40 && (S.armed || fromPeek); i++) {
+    await sleep(200);
+    try {
+      const r = await rpc("eth_getTransactionReceipt", [hash]);
+      if (r) {
+        const ok = parseInt(r.status, 16) === 1;
+        if (ok) {
+          S.done = true;
+          log("成交 · 区块 " + parseInt(r.blockNumber, 16) + " gasUsed " + parseInt(r.gasUsed, 16) +
+              "，1000 算力已到账", "ok");
+          $("stateText").textContent = "本次成功，1000 算力";
+          $("stateDot").className = "dot g";
+          $("tip").className = "tip";
+          $("tip").innerHTML = "<b>成交了。</b>本周期（每地址每周期 1 次）内这个地址不能再烧，要再来需等新周期或换地址。";
+          beep(1046, 0.4, 0.08); vibrate([60, 60, 60]);
+        } else {
+          log("交易失败：额度已抢完 / 本周期已烧过 / 余额或授权不足", "bad");
+          $("stateText").textContent = "本次未成";
+          $("stateDot").className = "dot r";
+          $("tip").className = "tip warn";
+          $("tip").innerHTML = "<b>没抢到。</b>如果窗口还没关（2 秒内），点「补枪」再开一次确认窗；" +
+            "否则明天 11:59:00 再来。";
+          $("btnRetry").disabled = false;
+        }
+        $("btnArm").disabled = false;
+        $("btnStop").disabled = true;
+        S.armed = false;
+        return;
+      }
+    } catch (e) {}
+  }
+  if (!fromPeek && S.armed && !S.done && S.txHash) {
+    log("8 秒内没等到回执：交易可能还在排队，复制哈希去浏览器核对，别急着补枪", "bad");
+  }
+}
+
+/* 轮播参数：开闸前 0.12 秒起播，一直重发到开闸后 4 秒。
+   同一笔 raw（锁定 nonce）重复提交是幂等的，链上只可能收一笔，其余丢弃、不额外扣费。 */
+const RESEND_START_MS = 120;
+const RESEND_UNTIL_MS = 4000;
+const RESEND_GAP = 200;
+const RESEND_MAX = 24;
+
+async function fire() {
+  if (S.fired) return;
+  S.fired = true;
+  if (S.pre && S.pre.ok === false) {
+    log("自检不通过（" + S.pre.reason + "），这一枪不开，省下 gas", "bad");
+    $("flashTxt").textContent = "已拦下";
+    $("flashSub").textContent = S.pre.reason;
+    return;
+  }
+  if (S.mode === "dry") {
+    log("【演练】此刻应广播（头部区块 " + S.head + "，链上 " + new Date(S.headTs * 1000)
+      .toLocaleTimeString("zh-CN", { timeZone: "Asia/Shanghai" }) + "）", "hi");
+    return;
+  }
+  const sendOne = node => rpcOnce(node, "eth_sendRawTransaction", [S.raw], 4000)
+    .then(h => { if (h && !S.txHash) S.txHash = h; return h; })
+    .catch(() => null);
+  log("落点到了：四节点轮播重发（锁定 nonce " + (S.nonceHex || "由钱包定") +
+      "，重复提交链上只认一笔，不额外扣费）", "hi");
+  S.rounds = 0;
+  while (S.armed && !S.done) {
+    S.rounds++;
+    await Promise.all(RPC_POOL.map(sendOne));
+    if (S.txHash && !S.sentNotified) {
+      S.sentNotified = true;
+      onSent(S.txHash);
+    }
+    if (S.rounds > 1 && S.rounds % 4 === 0) {
+      log("第 " + S.rounds + " 轮重发中 · " + hashStr(S.txHash), "hi");
+    }
+    if (Date.now() > S.window + RESEND_UNTIL_MS) break;
+    if (S.rounds >= RESEND_MAX) break;
+    await sleep(RESEND_GAP);
+  }
+  if (!S.txHash) log(RESEND_MAX + " 轮广播都没返回哈希，可能是 RPC 拥堵或交易被拒", "bad");
+  else if (!S.done) log("轮播结束，共推 " + S.rounds + " 轮（同一笔，只扣一次费）", "hi");
+}
+
+async function retryNow() {
+  if (!S.account || !S.provider) return;
+  const gasPrice = gweiToHex(readGwei());
+  let nonce = "0x0";
+  try { nonce = await rpc("eth_getTransactionCount", [S.account, "pending"]); } catch (e) {}
+  const tx = {
+    from: S.account, to: GATE, data: CALLDATA, value: "0x0",
+    gas: "0x" + GAS_LIMIT.toString(16), gasPrice, nonce, chainId: CHAIN_HEX
+  };
+  S.armed = true; S.fired = true; S.done = false; S.txHash = null; S.cueStage = 2;
+  $("btnRetry").disabled = true;
+  $("btnStop").disabled = false;
+  log("补枪：重新打开确认窗", "hi");
+  try {
+    const h = await S.provider.request({ method: "eth_sendTransaction", params: [tx] });
+    onSent(h);
+  } catch (e) {
+    log("补枪被取消：" + shortErr(e), "bad");
+    $("btnRetry").disabled = false;
+  }
+}
+
+/* ========== 主循环：盯区块 + 到点触发 ========== */
+let lastPoll = 0, polling = false, lastRefresh = 0;
+
+async function tick() {
+  // 倒计时
+  const now = Date.now();
+  if (now > S.window + 8000) {
+    if (S.done) { log("本次已成交，窗口翻篇，等你明天再来", "ok"); reset(); }
+    else if (S.armed && S.mode === "dry") { log("演练结束，切到明天窗口", "hi"); reset(); }
+    else if (S.armed) { log("窗口已过，本次未成交；自动切到明天", "bad"); reset(); }
+    else if (!$("btnRetry").disabled) {
+      $("btnRetry").disabled = true;
+      log("窗口已过，补枪通道关闭；明天 11:59:00 再来", "bad");
+    }
+    S.window = nextWindow(now);
+  }
+  const left = S.window - now;
+  $("cd").textContent = clockStr(left);
+  $("winDate").textContent = new Date(S.window).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit" });
+  $("clockCard").className = "card clock" + (left < 60000 ? " urgent" : "");
+
+  // 平滑链上时间 + 目标块，每 60ms 刷一次，秒数不会再一跳两格
+  if (S.account) renderHead();
+
+  // 开闸前 90 秒热身，之后每 4 秒心跳保活（TLS 握手 200–1900ms，复用只要 70–100ms）
+  if (S.armed && !S.warmed && left < 90000) warmNodes();
+  if (S.armed && left < 90000) keepWarm();
+
+  // 不等块轮询：锚定的链上时间去到 11:58:59.88 才起播，且必须已经观测到 11:58:59 那个块
+  // （只靠本地外推容易偏早 1 秒，落进 11:58:59 的块里就是「未开闸」直接 revert）
+  if (S.armed && !S.fired && S.mode === "raw" && S.headTs &&
+      S.headTs >= Math.round(S.window / 1000) - 1 &&
+      chainClockMs() >= S.window - RESEND_START_MS) fire();
+
+  // 开闸前 3.5 秒：四节点并行抢读头部，**任何一个先报出 11:58:59 的块就立刻起播**，
+  // 不等最慢的那个（单节点 541ms 会拖死整轮，改成谁先到算谁）
+  if (S.armed && !S.fired && S.mode === "raw" && left < 3500 && left > -3000 && !S.racing) {
+    S.racing = true;
+    const os = Math.round(S.window / 1000);
+    const release = setTimeout(() => { S.racing = false; }, 250);
+    RPC_POOL.forEach(n => rpcOnce(n, "eth_getBlockByNumber", ["latest", false], 2500)
+      .then(b => {
+        const ts = parseInt(b.timestamp, 16);
+        if (!S.fired && ts >= os - 1) {
+          clearTimeout(release);
+          S.racing = false;
+          log("节点 " + n.host.replace(".anubispace.org", "") + " 先报出开闸前最后一块（链上 " +
+            new Date(ts * 1000).toLocaleTimeString("zh-CN", { timeZone: "Asia/Shanghai" }) + "），起播", "hi");
+          fire();
+        }
+      })
+      .catch(() => null));
+  }
+
+  if (!S.account) { $("stateText").textContent = "先连接钱包"; $("stateDot").className = "dot"; return; }
+
+  // 空闲时每 15 秒自动刷新一次余额/授权/名额，买入或授权后不必手动点刷新
+  if (!S.armed && now - (lastRefresh || 0) > 15000) { lastRefresh = now; refresh(true); }
+
+  // 开闸前后 20 秒内高频盯块，其余低频
+  const critical = left < 25000 && left > -10000;
+  const need = critical ? 70 : 1800;
+  if (polling || now - lastPoll < need) return;
+  polling = true; lastPoll = now;
+  try {
+    const t0 = performance.now();
+    const head = await rpc("eth_getBlockByNumber", ["latest", false]);
+    const t1 = performance.now();
+    const hts = parseInt(head.timestamp, 16), hno = parseInt(head.number, 16);
+    // 锚点取往返中点，抵消 RPC 延迟造成的整体滞后
+    S.headTs = hts; S.head = hno; S.headSeenAt = (t0 + t1) / 2;
+
+    // 链上状态文案（块高/时间由 renderHead 平滑刷新，这里只更新锚点）
+    if (!S.done) renderHead();
+
+    if (!S.armed || S.fired) return;
+
+    // 听觉/视觉提示：按链上时间走
+    const W = Math.round(S.window / 1000);
+    if (hts === W - 3 && S.cueStage < 0) { S.cueStage = 0; beep(700, 0.1, 0.06); }
+    if (hts === W - 2 && S.cueStage < 1) { S.cueStage = 1; beep(820, 0.1, 0.07); }
+    if (hts >= W - 1 && S.cueStage < 2) {
+      S.cueStage = 2;
+      stopBeat();
+      beep(1046, 0.5, 0.1); vibrate([140, 70, 140]);
+      $("flashTxt").textContent = S.mode === "raw" ? "正在广播" : "现在点确认";
+      $("flashSub").textContent = S.mode === "raw"
+        ? "页面已直接推交易，不用你操作"
+        : "点钱包里那个高亮按钮（确认 / 同意 / 发送，或滑动条）";
+      const fl = $("flash"); fl.classList.add("on");
+      setTimeout(() => fl.classList.remove("on"), 2400);
+    }
+    // 兜底：超过开闸 3 秒还没成交，收掉节拍，免得一直响
+    if (hts > W + 3 && BEAT) stopBeat();
+
+    // 触发广播：头部到 11:58:59，或本地时钟已过链上开闸点
+    if (hts >= W - 1) {
+      if (S.mode === "raw" || S.mode === "dry") fire();
+    }
+  } catch (e) {
+    if (S.account) {
+      $("stateText").textContent = "已连接 · 链上读取失败，重试中";
+      $("stateDot").className = "dot r";
+    }
+    if (Date.now() - (S.lastErrAt || 0) > 10000) {
+      S.lastErrAt = Date.now();
+      log("RPC 异常：" + shortErr(e) + "（10 秒内只提示一次）", "bad");
+    }
+  } finally {
+    polling = false;
+  }
+}
+
+/* ========== 绑定 ========== */
+function gasCostText() {
+  const raw = String($("gas").value || "").trim();
+  const g = raw && isFinite(Number(raw)) && Number(raw) > 0 ? Number(raw) : 550000;
+  const dai = Math.min(g, 2000000) * 1e9 * 295000 / 1e18;
+  $("gasHint").textContent = "gwei · 单笔约 " + dai.toFixed(1) + " DAI（实测 29.5 万 gas）";
+}
+$("gas").oninput = gasCostText;
+gasCostText();
+
+$("btnConnect").onclick = connect;
+$("btnRefresh").onclick = () => refresh();
+$("btnApprove").onclick = async () => {
+  if (!S.account || !S.provider) { log("先连接钱包", "bad"); return; }
+  const data = "0x095ea7b3" + padAddr(GATE) + AMOUNT.toString(16).padStart(64, "0");
+  log("请求授权：仅授权 500 LGNS 给 Gate（不是无限授权）", "hi");
+  try {
+    const h = await S.provider.request({ method: "eth_sendTransaction",
+      params: [{ from: S.account, to: LGNS, data, value: "0x0", chainId: CHAIN_HEX }] });
+    log("授权交易已提交 " + hashStr(h), "hi");
+    setTimeout(refresh, 6000);
+  } catch (e) { log("授权被取消：" + shortErr(e), "bad"); }
+};
+$("btnPeek").onclick = async () => {
+  if (!S.account || !S.provider) { log("先连接钱包", "bad"); return; }
+  if (!S.chainOk) { log("钱包网络不是 Anubis Chain（6714），先切网络", "bad"); return; }
+  const ok = confirm("接下来会打开钱包的交易确认窗，只为让你看清按钮长什么样。\n\n看完请直接点「取消 / 拒绝」——现在点确认一定会失败，还会白扣一笔 gas。\n\n继续吗？");
+  if (!ok) { log("已取消预览", ""); return; }
+  const gasPrice = gweiToHex(readGwei());
+  let nonce = "0x0";
+  try { nonce = await rpc("eth_getTransactionCount", [S.account, "pending"]); } catch (e) {}
+  log("正在打开钱包确认窗，看完点「取消」", "hi");
+  try {
+    const h = await S.provider.request({ method: "eth_sendTransaction", params: [{
+      from: S.account, to: GATE, data: CALLDATA, value: "0x0",
+      gas: "0x" + GAS_LIMIT.toString(16), gasPrice, nonce, chainId: CHAIN_HEX }] });
+    log("你点了确认 —— 这一笔已广播 " + hashStr(h) + "，今天必失败，白花 gas", "bad");
+    pollReceipt(h, true);
+  } catch (e) {
+    log("已取消 / 已关闭。确认窗底部那个高亮按钮就是正式发射时要按的", "ok");
+  }
+};
+$("btnTest").onclick = () => {
+  [0, 350, 700].forEach(d => setTimeout(() => beep(1180, 0.07, 0.05), d));
+  setTimeout(() => { beep(1046, 0.5, 0.1); vibrate([140, 70, 140]); }, 1150);
+  log("提示音测试：三声短「滴」，随后一声长鸣 —— 长鸣就是点「确认」的时刻");
+};
+$("btnCopy").onclick = async () => {
+  const out = $("copyOut");
+  out.style.display = "block";
+  try {
+    await navigator.clipboard.writeText(location.href);
+    out.textContent = "已复制。去 Bitget Wallet 底部「发现 / DApp」粘贴打开。";
+  } catch (e) {
+    out.textContent = "自动复制被拦了，长按下面这行手动复制：" + location.href;
+  }
+};
+$("btnArm").onclick = () => { try { beep(520, 0.06, 0.03); } catch (e) {} arm(); };
+$("btnRetry").onclick = retryNow;
+$("btnStop").onclick = stop;
+
+setInterval(tick, 60);
+probeNodes();
+preflight();
+refresh();
+log("页面就绪。开闸时间 11:59:00（北京），名额每日浮动，以链上为准。");
+setTimeout(() => { if (!getProvider()) $("hintCard").style.display = "block"; }, 900);
+</script>
+</body>
+</html>
